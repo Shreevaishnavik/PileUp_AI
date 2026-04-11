@@ -1,0 +1,12 @@
+[
+  {"name": "Lunar New Year", "date": "2025-01-29", "region": "all", "impact_score": 3, "demand_skus": ["rice", "cooking_oil", "sugar", "mandarin", "noodles", "red_packets", "fish"]},
+  {"name": "Hari Raya Aidilfitri", "date": "2025-03-31", "region": "malay", "impact_score": 3, "demand_skus": ["rice", "cooking_oil", "sugar", "flour", "rendang_spices", "ketupat"]},
+  {"name": "Hari Raya Aidiladha", "date": "2025-06-07", "region": "malay", "impact_score": 2, "demand_skus": ["meat", "rice", "oil", "flour"]},
+  {"name": "Wesak Day", "date": "2025-05-12", "region": "buddhist", "impact_score": 2, "demand_skus": ["vegetarian_food", "incense", "fruits", "tofu"]},
+  {"name": "Navratri SEA", "date": "2025-09-22", "region": "indian", "impact_score": 2, "demand_skus": ["rice", "ghee", "sweets", "fruits"]},
+  {"name": "Diwali SEA", "date": "2025-10-20", "region": "indian", "impact_score": 3, "demand_skus": ["oil", "sweets", "dry_fruits", "ghee"]},
+  {"name": "Christmas", "date": "2025-12-25", "region": "all", "impact_score": 3, "demand_skus": ["turkey", "wine", "chocolate", "biscuits", "flour", "butter"]},
+  {"name": "New Year", "date": "2025-12-31", "region": "all", "impact_score": 2, "demand_skus": ["beverages", "snacks", "fireworks_goods"]},
+  {"name": "Songkran", "date": "2025-04-13", "region": "thailand", "impact_score": 2, "demand_skus": ["beverages", "rice", "sweets"]},
+  {"name": "National Day Singapore", "date": "2025-08-09", "region": "singapore", "impact_score": 1, "demand_skus": ["sodas", "snacks", "ice_cream"]}
+]

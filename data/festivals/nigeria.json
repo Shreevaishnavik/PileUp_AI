@@ -1,0 +1,10 @@
+[
+  {"name": "Eid-ul-Fitr", "date": "2025-03-31", "region": "all", "impact_score": 3, "demand_skus": ["rice", "pasta", "cooking_oil", "sugar", "flour", "tomatoes"]},
+  {"name": "Eid-ul-Adha", "date": "2025-06-07", "region": "all", "impact_score": 3, "demand_skus": ["beef", "mutton", "flour", "rice", "oil"]},
+  {"name": "Independence Day Nigeria", "date": "2025-10-01", "region": "all", "impact_score": 2, "demand_skus": ["drinks", "biscuits", "snacks", "juice"]},
+  {"name": "Christmas", "date": "2025-12-25", "region": "all", "impact_score": 3, "demand_skus": ["rice", "chicken", "drinks", "biscuits", "flour", "oil", "tomatoes"]},
+  {"name": "New Year", "date": "2025-12-31", "region": "all", "impact_score": 2, "demand_skus": ["drinks", "snacks", "biscuits", "juice"]},
+  {"name": "Valentine's Day", "date": "2025-02-14", "region": "urban", "impact_score": 1, "demand_skus": ["chocolate", "juice", "snacks"]},
+  {"name": "Mawlid", "date": "2025-09-05", "region": "muslim", "impact_score": 2, "demand_skus": ["rice", "oil", "sugar", "flour"]},
+  {"name": "Easter", "date": "2025-04-20", "region": "christian", "impact_score": 2, "demand_skus": ["rice", "chicken", "drinks", "biscuits", "palm_oil"]}
+]
