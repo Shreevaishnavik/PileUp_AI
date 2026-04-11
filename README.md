@@ -1,6 +1,6 @@
-# 🛒 KiranaAI
+# 🛒 PileUp AI
 
-> Autonomous AI-powered inventory & purchase order system for kirana shops.
+> Autonomous AI-powered inventory & purchase order system for retail shops.
 
 [![Python](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
@@ -12,13 +12,11 @@
 ## Features
 
 - 📈 **AI Demand Forecasting** — Facebook Prophet + weather regressors + 30+ Indian festival holidays
-- 🤖 **Claude Reasoning** — Cultural/seasonal demand adjustment with plain-language explanations
 - 📦 **Autonomous POs** — Auto-generate purchase orders grouped by supplier, confirmed via WhatsApp
 - 💬 **WhatsApp-First** — PO preview → owner confirms → supplier receives — all via WhatsApp
 - 📸 **OCR Ledger** — Photo your handwritten sales ledger → Google Vision + Claude → structured data
-- ⚠️ **Smart Alerts** — Low stock, near-expiry, dead stock — daily scan + WhatsApp push
 - 🌍 **Multi-market** — India, Nigeria, Kenya, Southeast Asia festival calendars
-- 📱 **PWA** — Works offline on Android 4G, one-thumb navigation
+
 
 ---
 
@@ -168,4 +166,4 @@ Sample data: [`demo/sample_sales.csv`](demo/sample_sales.csv) — 3,820 rows, 6 
 
 ## License
 
-MIT © 2025 KiranaAI
+ © 2025 PileUpAI
