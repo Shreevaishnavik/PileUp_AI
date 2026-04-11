@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 6%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 142 76% 36%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 32% 17%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 32% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 142 76% 36%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 32% 17%;
+    --input: 217 32% 17%;
+    --ring: 142 76% 36%;
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  body {
+    @apply bg-background text-foreground font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: hsl(222 47% 6%); }
+::-webkit-scrollbar-thumb { background: hsl(217 32% 25%); border-radius: 2px; }
+
+/* Glassmorphism card */
+.glass-card {
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+}
+
+/* Glow effects */
+.glow-green { box-shadow: 0 0 24px rgba(22, 163, 74, 0.3); }
+.glow-amber { box-shadow: 0 0 24px rgba(245, 158, 11, 0.3); }
+.glow-red { box-shadow: 0 0 24px rgba(239, 68, 68, 0.3); }
+
+/* Gradient text */
+.text-gradient {
+  background: linear-gradient(135deg, #22c55e, #06b6d4);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Bottom navigation safe area */
+.bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Metric card pulse */
+.metric-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.metric-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Alert type colors */
+.alert-low_stock { @apply border-l-amber-500 bg-amber-500/10; }
+.alert-near_expiry { @apply border-l-orange-500 bg-orange-500/10; }
+.alert-dead_stock { @apply border-l-slate-500 bg-slate-500/10; }
+
+/* Status badge colors */
+.status-draft { @apply bg-slate-600/30 text-slate-300; }
+.status-preview_sent { @apply bg-amber-600/30 text-amber-300; }
+.status-confirmed { @apply bg-blue-600/30 text-blue-300; }
+.status-sent { @apply bg-green-600/30 text-green-300; }
+.status-cancelled { @apply bg-red-600/30 text-red-300; }
