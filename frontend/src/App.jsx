@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import Forecast from "./pages/Forecast";
 import PurchaseOrders from "./pages/PurchaseOrders";
 import Suppliers from "./pages/Suppliers";
+import OCRUpload from "./pages/OCRUpload";
 import Layout from "./components/Layout";
 
 const hasClerk = !!(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.startsWith("pk_"));
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="forecast" element={<Forecast />} />
           <Route path="purchase-orders" element={<PurchaseOrders />} />
           <Route path="suppliers" element={<Suppliers />} />
+          <Route path="scan" element={<OCRUpload />} />
         </Route>
       </Routes>
     </BrowserRouter>

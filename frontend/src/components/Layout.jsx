@@ -2,13 +2,14 @@ import { useEffect } from "react";
 import { Outlet, NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, TrendingUp, ShoppingCart,
-  Truck, Bell, Settings
+  Truck, Camera, Bell, Settings
 } from "lucide-react";
 import useStore from "../store/useStore";
 
 const NAV = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Home" },
   { to: "/forecast", icon: TrendingUp, label: "Forecast" },
+  { to: "/scan", icon: Camera, label: "Scan" },
   { to: "/purchase-orders", icon: ShoppingCart, label: "Orders" },
   { to: "/suppliers", icon: Truck, label: "Suppliers" },
 ];
