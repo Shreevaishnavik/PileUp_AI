@@ -1,41 +1,21 @@
 """
-OCR integration: Google Vision API + EasyOCR fallback + Claude structuring.
+OCR integration: Google Vision API + Claude structuring.
+Fallback: regex-based parsing when Vision key is not set.
 """
 from __future__ import annotations
 import os
 import sentry_sdk
-import asyncio
 from typing import Optional
 
 GOOGLE_VISION_KEY = os.getenv("GOOGLE_VISION_KEY", "")
-
-# EasyOCR reader is heavy to initialize (~1-2s), so cache it globally
-_easyocr_reader = None
-
-
-def _get_easyocr_reader():
-    """Lazily initialize and cache the EasyOCR reader."""
-    global _easyocr_reader
-    if _easyocr_reader is None:
-        import easyocr
-        # English covers grocery names, numbers, and dates on most ledgers.
-        # Hindi/Tamil scripts conflict in EasyOCR (different script groups).
-        _easyocr_reader = easyocr.Reader(
-            ["en"],
-            gpu=False,  # CPU mode (works in Docker without CUDA)
-            verbose=False,
-        )
-        print("EasyOCR reader initialized (en)")
-    return _easyocr_reader
 
 
 async def extract_ledger(image_bytes: bytes) -> str:
     """
     Extract text from a ledger image.
     Primary: Google Cloud Vision DOCUMENT_TEXT_DETECTION.
-    Fallback: EasyOCR (deep learning, handles handwriting well).
+    Fallback: returns empty string (regex parser handles structuring).
     """
-    # Try Google Vision first (if key is set)
     if GOOGLE_VISION_KEY:
         try:
             raw_text = await _extract_google_vision(image_bytes)
@@ -44,8 +24,8 @@ async def extract_ledger(image_bytes: bytes) -> str:
         except Exception as e:
             sentry_sdk.capture_exception(e)
 
-    # Fallback: EasyOCR (free, open source, good with handwriting)
-    return await _extract_easyocr(image_bytes)
+    # No Vision key — return empty (Claude/regex structuring will handle it)
+    return ""
 
 
 async def _extract_google_vision(image_bytes: bytes) -> str:
@@ -71,49 +51,6 @@ async def _extract_google_vision(image_bytes: bytes) -> str:
     responses = data.get("responses", [{}])
     full_text = responses[0].get("fullTextAnnotation", {}).get("text", "")
     return full_text
-
-
-async def _extract_easyocr(image_bytes: bytes) -> str:
-    """Extract text using EasyOCR (deep learning based, good for handwriting)."""
-    try:
-        from PIL import Image
-        import io
-
-        # Run EasyOCR in a thread to avoid blocking the async event loop
-        def _run_ocr():
-            import numpy as np
-            reader = _get_easyocr_reader()
-            # Convert bytes → PIL → resize if too large → numpy array
-            img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-
-            # Resize large images to speed up OCR (max 1500px on longest side)
-            MAX_DIM = 1500
-            w, h = img.size
-            if max(w, h) > MAX_DIM:
-                scale = MAX_DIM / max(w, h)
-                new_w, new_h = int(w * scale), int(h * scale)
-                img = img.resize((new_w, new_h), Image.LANCZOS)
-                print(f"Resized image from {w}x{h} to {new_w}x{new_h} for OCR")
-
-            img_array = np.array(img)
-            results = reader.readtext(
-                img_array,
-                detail=1,        # Returns [bbox, text, confidence]
-                paragraph=False,  # Don't merge into paragraphs
-            )
-            # Sort by vertical position (top to bottom), then left to right
-            results.sort(key=lambda r: (r[0][0][1], r[0][0][0]))
-            # Join all detected text lines
-            lines = [text for _, text, conf in results if conf > 0.1]
-            return "\n".join(lines)
-
-        loop = asyncio.get_event_loop()
-        text = await loop.run_in_executor(None, _run_ocr)
-        return text
-    except Exception as e:
-        sentry_sdk.capture_exception(e)
-        print(f"EasyOCR error: {e}")
-        return ""
 
 
 async def structure_with_claude(raw_text: str, shop_id: str) -> list[dict]:

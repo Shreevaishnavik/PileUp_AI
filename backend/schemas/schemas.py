@@ -4,11 +4,20 @@ from datetime import date, datetime
 from typing import Optional, List
 from pydantic import BaseModel, Field, validator
 
+# ─── Auth ──────────────────────────────────────────────────────────────────────
+class UserRegister(BaseModel):
+    username: str
+    password: str
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
 
 # ─── Shop ─────────────────────────────────────────────────────────────────────
 class ShopCreate(BaseModel):
-    owner_phone: str
     name: str = "My Shop"
+    owner_phone: Optional[str] = None
     city: Optional[str] = None
     country: str = "india"
     timezone: str = "Asia/Kolkata"
@@ -17,15 +26,16 @@ class ShopCreate(BaseModel):
 
 class ShopUpdate(BaseModel):
     name: Optional[str] = None
+    owner_phone: Optional[str] = None
     city: Optional[str] = None
     timezone: Optional[str] = None
     language: Optional[str] = None
-    pos_api_key: Optional[str] = None
 
 
 class ShopOut(BaseModel):
     id: uuid.UUID
-    owner_phone: str
+    username: str
+    owner_phone: Optional[str]
     name: str
     city: Optional[str]
     country: str
@@ -208,7 +218,6 @@ class FastMover(BaseModel):
 class DashboardOut(BaseModel):
     demand_spike_timeline: List[DemandSpikePoint]
     top_10_fast_movers: List[FastMover]
-    waste_cost_this_month: float  # in paise
     active_alerts: List[AlertOut]
 
 

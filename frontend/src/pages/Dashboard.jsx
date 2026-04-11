@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { AlertTriangle, TrendingUp, Package, DollarSign, CheckCircle, Clock, Upload } from "lucide-react";
+import { AlertTriangle, TrendingUp, Package, CheckCircle, Clock, Upload } from "lucide-react";
 import useStore from "../store/useStore";
 
 const ALERT_ICONS = {
@@ -46,7 +46,7 @@ export default function Dashboard() {
     );
   }
 
-  const { demand_spike_timeline, top_10_fast_movers, waste_cost_this_month, active_alerts } = dashboardData;
+  const { demand_spike_timeline, top_10_fast_movers, active_alerts } = dashboardData;
 
   const barData = [...(demand_spike_timeline || [])]
     .sort((a, b) => (b.predicted_qty || 0) - (a.predicted_qty || 0))
@@ -83,16 +83,7 @@ export default function Dashboard() {
         </ResponsiveContainer>
       </div>
 
-      {/* Waste Cost */}
-      <div className="glass-card p-4 flex items-center gap-3 metric-card">
-        <div className="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center">
-          <DollarSign size={20} className="text-red-400" />
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Waste Cost This Month</p>
-          <p className="text-xl font-bold text-red-400">₹{((waste_cost_this_month || 0) / 100).toLocaleString("en-IN")}</p>
-        </div>
-      </div>
+
 
       {/* Top Fast Movers */}
       <div className="glass-card p-4">

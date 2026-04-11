@@ -12,15 +12,20 @@ META_WHATSAPP_TOKEN = os.getenv("META_WHATSAPP_TOKEN", "")
 META_PHONE_NUMBER_ID = os.getenv("META_PHONE_NUMBER_ID", "")
 WA_API_BASE = f"https://graph.facebook.com/v19.0/{META_PHONE_NUMBER_ID}/messages"
 
-HEADERS = {
-    "Authorization": f"Bearer {META_WHATSAPP_TOKEN}",
-    "Content-Type": "application/json",
-}
+
+def _get_headers() -> dict:
+    """Read token fresh each call so updating .env + restarting takes effect."""
+    token = os.getenv("META_WHATSAPP_TOKEN", "")
+    return {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
 
 
 async def _send_wa_message(payload: dict) -> bool:
     """Send a WhatsApp Cloud API message. Returns True on success."""
-    if not META_WHATSAPP_TOKEN:
+    token = os.getenv("META_WHATSAPP_TOKEN", "")
+    if not token:
         print(f"\n{'='*50}\n🟢 [DEV MODE] MOCKED WHATSAPP SENT")
         print(f"📲 To Supplier WhatsApp: {payload.get('to')}")
         if 'interactive' in payload:
@@ -34,7 +39,7 @@ async def _send_wa_message(payload: dict) -> bool:
 
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(WA_API_BASE, json=payload, headers=HEADERS)
+            resp = await client.post(WA_API_BASE, json=payload, headers=_get_headers())
             if resp.status_code != 200:
                 print(f"WhatsApp API Error: {resp.text}")
             return resp.status_code == 200
@@ -73,9 +78,13 @@ async def send_po_preview(po_id: str) -> None:
         item_list = ", ".join(
             f"{skus[li.sku_id].name} ×{li.qty:.0f}" for li in line_items if li.sku_id in skus
         )
-        total_rupees = po.total_cost / 100  # paise → ₹
-
-        body_text = f"📦 New PO from {shop.name}\nSupplier: {supplier.name if supplier else 'N/A'}\nItems: {item_list}\nTotal: ₹{total_rupees:.2f}\n\nPlease confirm or edit."
+        body_text = (
+            f"📦 New PO from {shop.name}\n"
+            f"Supplier: {supplier.name if supplier else 'N/A'}\n"
+            f"Items: {item_list}\n"
+            f"Total: ₹{po.total_cost:.2f}\n\n"
+            f"Please confirm or edit."
+        )
 
         payload = {
             "messaging_product": "whatsapp",
@@ -129,7 +138,7 @@ async def confirm_and_send_po(po_id: str) -> None:
             return
 
         item_lines = "\n".join(
-            f"  • {skus[li.sku_id].name}: {li.qty:.0f} {skus[li.sku_id].unit} @ ₹{li.unit_price/100:.2f}"
+            f"  • {skus[li.sku_id].name}: {li.qty:.0f} {skus[li.sku_id].unit} @ ₹{li.unit_price:.2f}"
             for li in line_items if li.sku_id in skus
         )
         delivery_date = line_items[0].expected_delivery.isoformat() if line_items and line_items[0].expected_delivery else "TBD"
@@ -137,7 +146,7 @@ async def confirm_and_send_po(po_id: str) -> None:
             f"🛒 Purchase Order from {shop.name}\n"
             f"{item_lines}\n"
             f"Delivery by: {delivery_date}\n"
-            f"Total: ₹{po.total_cost/100:.2f}"
+            f"Total: ₹{po.total_cost:.2f}"
         )
 
         sent = False
@@ -221,7 +230,7 @@ async def send_order_notification_to_supplier(po_id: str) -> bool:
             return False
 
         item_lines = "\n".join(
-            f"  • {skus[li.sku_id].name}: {li.qty:.0f} {skus[li.sku_id].unit} @ ₹{li.unit_price/100:.2f}"
+            f"  • {skus[li.sku_id].name}: {li.qty:.0f} {skus[li.sku_id].unit} @ ₹{li.unit_price:.2f}"
             for li in line_items if li.sku_id in skus
         )
         delivery_date = (
@@ -229,13 +238,11 @@ async def send_order_notification_to_supplier(po_id: str) -> bool:
             if line_items and line_items[0].expected_delivery
             else "TBD"
         )
-        total_rupees = po.total_cost / 100  # paise → ₹
-
         msg_text = (
             f"🛒 New Purchase Order from {shop.name}\n\n"
             f"Order Items:\n{item_lines}\n\n"
             f"📅 Expected Delivery: {delivery_date}\n"
-            f"💰 Total: ₹{total_rupees:.2f}\n\n"
+            f"💰 Total: ₹{po.total_cost:.2f}\n\n"
             f"Please confirm receipt and expected delivery date.\n"
             f"— PileUp AI"
         )

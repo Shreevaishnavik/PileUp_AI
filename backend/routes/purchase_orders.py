@@ -134,27 +134,35 @@ async def generate_purchase_orders(
     result_pos = []
     for po, lines, supplier in created_pos:
         await db.refresh(po)
+        # Load the persisted line items from DB (avoids zip bug)
+        li_result = await db.execute(
+            select(POLineItem).where(POLineItem.po_id == po.id)
+        )
+        db_items = li_result.scalars().all()
+        # Build sku lookup for names
+        sku_lookup = {line["sku"].id: line["sku"] for line in lines}
         li_out = [
             POLineItemOut(
-                id=item.id if hasattr(item, "id") else uuid.uuid4(),
-                sku_id=line["sku"].id,
-                sku_name=line["sku"].name,
-                qty=line["qty"],
-                unit_price=line["sku"].unit_price,
-                expected_delivery=today + timedelta(days=supplier.lead_time_days or 3),
-                line_total=line["qty"] * line["sku"].unit_price,
+                id=item.id,
+                sku_id=item.sku_id,
+                sku_name=sku_lookup[item.sku_id].name if item.sku_id in sku_lookup else str(item.sku_id),
+                qty=item.qty,
+                unit_price=item.unit_price,
+                expected_delivery=item.expected_delivery,
+                line_total=item.qty * item.unit_price,
             )
-            for line, item in zip(lines, [])
+            for item in db_items
         ]
         result_pos.append(PurchaseOrderOut(
             id=po.id, shop_id=po.shop_id, supplier_id=po.supplier_id,
             supplier_name=supplier.name, status=po.status,
             total_cost=po.total_cost, created_at=po.created_at,
             sent_at=po.sent_at, confirmed_at=po.confirmed_at,
-            line_items=[],
+            line_items=li_out,
         ))
 
     return result_pos
+
 
 
 @router.post("/purchase-orders/{po_id}/send-preview", status_code=202)

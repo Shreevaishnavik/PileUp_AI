@@ -11,23 +11,9 @@ from schemas import ShopCreate, ShopUpdate, ShopOut, DashboardOut
 router = APIRouter(tags=["shops"])
 
 
-@router.post("/shops", response_model=ShopOut, status_code=201)
-async def create_shop(payload: ShopCreate, db: AsyncSession = Depends(get_db)):
-    """Create a new shop profile (called during onboarding before Clerk auth exists)."""
-    existing = await db.execute(select(Shop).where(Shop.owner_phone == payload.owner_phone))
-    if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Phone number already registered")
-
-    shop = Shop(**payload.model_dump())
-    db.add(shop)
-    await db.commit()
-    await db.refresh(shop)
-    return shop
-
-
 @router.get("/shops/me", response_model=ShopOut)
 async def get_my_shop(current_shop: Shop = Depends(get_current_shop)):
-    """Return the current authenticated shop (dev mode returns the first shop)."""
+    """Return the current authenticated shop."""
     return current_shop
 
 
@@ -105,21 +91,6 @@ async def get_dashboard(
         for row in sales_result.all()
     ]
 
-    # ── Waste cost this month (near_expiry + dead_stock alerts cost) ──────
-    month_start = today.replace(day=1)
-    alerts_result = await db.execute(
-        select(Alert)
-        .where(
-            Alert.shop_id == shop_id,
-            Alert.resolved == False,
-            Alert.type.in_(["near_expiry", "dead_stock"]),
-        )
-    )
-    waste_alerts = alerts_result.scalars().all()
-    waste_cost = sum(
-        next((s.current_stock * s.unit_price for s in skus if s.id == a.sku_id), 0.0)
-        for a in waste_alerts
-    )
 
     # ── Active alerts ─────────────────────────────────────────────────────
     active_alerts_result = await db.execute(
@@ -147,7 +118,6 @@ async def get_dashboard(
             FastMover(sku_id=fm["sku_id"], sku_name=fm["sku_name"], weekly_velocity=fm["weekly_velocity"])
             for fm in fast_movers
         ],
-        waste_cost_this_month=waste_cost,
         active_alerts=alerts_out,
     )
 

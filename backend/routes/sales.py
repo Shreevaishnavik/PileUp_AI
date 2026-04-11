@@ -15,6 +15,44 @@ from schemas import SaleCreate, SaleOut, CSVUploadResult
 
 router = APIRouter(tags=["sales"])
 
+# Default unit prices (₹) for common kirana items sourced from demo CSV
+# Used when auto-creating SKUs so POs show realistic costs instead of ₹0
+ITEM_PRICES = {
+    "rice": 55.0,
+    "basmati": 90.0,
+    "dal": 110.0,
+    "atta": 50.0,
+    "aashirvaad atta": 65.0,
+    "sugar": 42.0,
+    "oil": 130.0,
+    "coconut oil": 170.0,
+    "ghee": 480.0,
+    "amul butter": 55.0,
+    "bread": 35.0,
+    "eggs": 7.0,
+    "maggi": 14.0,
+    "parle-g": 10.0,
+    "surf excel": 110.0,
+    "red label tea": 250.0,
+    "horlicks": 230.0,
+    "maaza": 20.0,
+    "turmeric": 80.0,
+    "chilli powder": 90.0,
+}
+
+def _default_price(sku_name: str) -> float:
+    """Return a default unit price for a SKU based on name fuzzy match."""
+    name_lower = sku_name.lower().strip()
+    # Exact match first
+    if name_lower in ITEM_PRICES:
+        return ITEM_PRICES[name_lower]
+    # Substring match
+    for key, price in ITEM_PRICES.items():
+        if key in name_lower or name_lower in key:
+            return price
+    return 50.0  # default ₹50 for unknown items
+
+
 
 @router.post("/sales/upload", response_model=CSVUploadResult)
 async def upload_sales_csv(
@@ -43,6 +81,31 @@ async def upload_sales_csv(
     skus = sku_result.scalars().all()
     sku_map = {s.name.lower(): s.id for s in skus}
 
+    # Load suppliers so we can auto-link new SKUs
+    from models import Supplier
+    sup_result = await db.execute(select(Supplier).where(Supplier.shop_id == current_shop.id))
+    suppliers = sup_result.scalars().all()
+
+    def find_supplier_id(sku_name: str):
+        """Return supplier UUID whose items_supplied fuzzy-matches sku_name."""
+        name_lower = sku_name.lower()
+        for sup in suppliers:
+            items = [i.lower() for i in (sup.items_supplied or [])]
+            if any(name_lower == item or name_lower in item or item in name_lower for item in items):
+                return sup.id
+        # fallback: try fuzzy match across all items
+        all_items = []
+        item_to_sup = {}
+        for sup in suppliers:
+            for item in (sup.items_supplied or []):
+                all_items.append(item.lower())
+                item_to_sup[item.lower()] = sup.id
+        if all_items:
+            match, score = process.extractOne(name_lower, all_items)
+            if score >= 75:
+                return item_to_sup[match]
+        return None
+
     inserted = 0
     errors = []
 
@@ -64,12 +127,15 @@ async def upload_sales_csv(
 
             # Auto-create SKU if no good match found (first-time onboarding)
             if sku_id is None:
+                supplier_id = find_supplier_id(raw_name)
                 new_sku = SKU(
                     shop_id=current_shop.id,
                     name=raw_name,
                     unit=unit,
                     current_stock=0.0,
                     reorder_point=0.0,
+                    supplier_id=supplier_id,     # auto-linked!
+                    unit_price=_default_price(raw_name),  # realistic default price
                 )
                 db.add(new_sku)
                 await db.flush()  # get the new ID
@@ -84,6 +150,7 @@ async def upload_sales_csv(
 
     await db.commit()
     return CSVUploadResult(inserted=inserted, errors=errors)
+
 
 
 @router.post("/sales/pos-sync", status_code=202)

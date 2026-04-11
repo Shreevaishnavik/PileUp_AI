@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
-from routes import shops, suppliers, skus, sales, forecasts, purchase_orders, webhooks, alerts, ocr
+from routes import auth, shops, suppliers, skus, sales, forecasts, purchase_orders, webhooks, alerts, ocr
 from tasks.scheduler import start_scheduler
 
 # ── Sentry ─────────────────────────────────────────────────────────────────────
@@ -49,6 +49,7 @@ app.add_middleware(
 # ── Routers ────────────────────────────────────────────────────────────────────
 PREFIX = "/api/v1"
 
+app.include_router(auth.router,            prefix=PREFIX)
 app.include_router(shops.router,           prefix=PREFIX)
 app.include_router(suppliers.router,       prefix=PREFIX)
 app.include_router(skus.router,            prefix=PREFIX)

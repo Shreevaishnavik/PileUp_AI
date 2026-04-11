@@ -1,4 +1,5 @@
 from .schemas import (
+    UserRegister, UserLogin,
     ShopCreate, ShopUpdate, ShopOut,
     SupplierCreate, SupplierOut,
     SKUCreate, SKUUpdate, SKUOut,
@@ -12,6 +13,7 @@ from .schemas import (
 )
 
 __all__ = [
+    "UserRegister", "UserLogin",
     "ShopCreate", "ShopUpdate", "ShopOut",
     "SupplierCreate", "SupplierOut",
     "SKUCreate", "SKUUpdate", "SKUOut",

@@ -8,27 +8,17 @@ import PurchaseOrders from "./pages/PurchaseOrders";
 import Suppliers from "./pages/Suppliers";
 import OCRUpload from "./pages/OCRUpload";
 import Layout from "./components/Layout";
-
-const hasClerk = !!(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.startsWith("pk_"));
+import useStore from "./store/useStore";
 
 function ProtectedRoute({ children }) {
-  if (!hasClerk) {
-    // Dev mode — skip auth
-    return children;
+  const shop = useStore((s) => s.shop);
+
+  // If no shop is set in store, redirect to login
+  if (!shop) {
+    return <Navigate to="/login" replace />;
   }
 
-  // Dynamic Clerk guards — only used when Clerk is loaded
-  try {
-    const { SignedIn, SignedOut, RedirectToSignIn } = require("@clerk/clerk-react");
-    return (
-      <>
-        <SignedIn>{children}</SignedIn>
-        <SignedOut><RedirectToSignIn /></SignedOut>
-      </>
-    );
-  } catch {
-    return children;
-  }
+  return children;
 }
 
 export default function App() {

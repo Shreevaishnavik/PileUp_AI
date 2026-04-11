@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import {
   Camera, Upload, Check, X, AlertTriangle, Edit3,
-  Trash2, Plus, Loader2, FileText, CheckCircle2
+  Trash2, Plus, Loader2, FileText, CheckCircle2, FileSpreadsheet
 } from "lucide-react";
 import apiClient from "../lib/apiClient";
 
@@ -10,6 +10,7 @@ const TODAY = new Date().toISOString().split("T")[0];
 
 export default function OCRUpload() {
   // ── State ──────────────────────────────────────────────────────────
+  const [tab, setTab] = useState("image"); // image | csv
   const [step, setStep] = useState("upload"); // upload | processing | review | done
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -20,8 +21,13 @@ export default function OCRUpload() {
   const [confirmResult, setConfirmResult] = useState(null);
   const [showRawText, setShowRawText] = useState(false);
 
-  // ── Dropzone ───────────────────────────────────────────────────────
-  const onDrop = useCallback((acceptedFiles) => {
+  // CSV state
+  const [csvFile, setCsvFile] = useState(null);
+  const [csvUploadResult, setCsvUploadResult] = useState(null);
+  const [csvUploading, setCsvUploading] = useState(false);
+
+  // ── Image Dropzone ─────────────────────────────────────────────────
+  const onDropImage = useCallback((acceptedFiles) => {
     const file = acceptedFiles[0];
     if (!file) return;
     setImageFile(file);
@@ -30,14 +36,30 @@ export default function OCRUpload() {
     setStep("upload");
   }, []);
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop,
+  const imageDropzone = useDropzone({
+    onDrop: onDropImage,
     accept: { "image/*": [".png", ".jpg", ".jpeg", ".webp", ".bmp"] },
     maxFiles: 1,
     multiple: false,
   });
 
-  // ── Upload & Extract ───────────────────────────────────────────────
+  // ── CSV Dropzone ───────────────────────────────────────────────────
+  const onDropCsv = useCallback((acceptedFiles) => {
+    const file = acceptedFiles[0];
+    if (!file) return;
+    setCsvFile(file);
+    setError(null);
+    setCsvUploadResult(null);
+  }, []);
+
+  const csvDropzone = useDropzone({
+    onDrop: onDropCsv,
+    accept: { "text/csv": [".csv"] },
+    maxFiles: 1,
+    multiple: false,
+  });
+
+  // ── Upload & Extract (Image OCR) ───────────────────────────────────
   const handleExtract = async () => {
     if (!imageFile) return;
     setStep("processing");
@@ -48,15 +70,14 @@ export default function OCRUpload() {
       fd.append("file", imageFile);
       const { data } = await apiClient.post("/ocr/upload", fd, {
         headers: { "Content-Type": "multipart/form-data" },
-        timeout: 120000, // EasyOCR on CPU can take up to 60s for large images
+        timeout: 120000,
       });
 
       setRawText(data.raw_text || "");
-      // Enrich records with UI state
       const enriched = (data.records || []).map((r, i) => ({
         ...r,
         _id: i,
-        _status: "auto", // auto | edited | added | deleted
+        _status: "auto",
       }));
       setRecords(enriched);
       setStep("review");
@@ -64,6 +85,25 @@ export default function OCRUpload() {
       const msg = e?.response?.data?.detail || e.message || "OCR extraction failed";
       setError(msg);
       setStep("upload");
+    }
+  };
+
+  // ── Upload CSV ─────────────────────────────────────────────────────
+  const handleCSVUpload = async () => {
+    if (!csvFile) return;
+    setCsvUploading(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", csvFile);
+      const { data } = await apiClient.post("/sales/upload", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setCsvUploadResult(data);
+    } catch (e) {
+      setError(e?.response?.data?.detail || "Upload failed");
+    } finally {
+      setCsvUploading(false);
     }
   };
 
@@ -136,6 +176,8 @@ export default function OCRUpload() {
     setError(null);
     setConfirmResult(null);
     setShowRawText(false);
+    setCsvFile(null);
+    setCsvUploadResult(null);
   };
 
   // ── Status badge ───────────────────────────────────────────────────
@@ -156,7 +198,7 @@ export default function OCRUpload() {
   return (
     <div className="py-4 space-y-4 animate-slide-in">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">📸 Ledger Scan</h1>
+        <h1 className="text-2xl font-bold">📊 Upload Data</h1>
         {step !== "upload" && step !== "processing" && (
           <button
             onClick={handleReset}
@@ -167,8 +209,34 @@ export default function OCRUpload() {
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Upload a photo of your handwritten sales ledger. We'll extract and digitize it automatically.
+        Upload your sales data as a CSV file or scan a handwritten/typed ledger image.
       </p>
+
+      {/* Tab Selector */}
+      {step === "upload" && (
+        <div className="flex gap-2">
+          <button
+            onClick={() => { setTab("image"); setError(null); }}
+            className={`flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+              tab === "image"
+                ? "bg-pileup-600 text-white glow-green"
+                : "bg-secondary text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Camera size={16} /> Image Scan
+          </button>
+          <button
+            onClick={() => { setTab("csv"); setError(null); }}
+            className={`flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+              tab === "csv"
+                ? "bg-pileup-600 text-white glow-green"
+                : "bg-secondary text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <FileSpreadsheet size={16} /> CSV Upload
+          </button>
+        </div>
+      )}
 
       {/* Error Banner */}
       {error && (
@@ -178,20 +246,90 @@ export default function OCRUpload() {
         </div>
       )}
 
-      {/* ═══ STEP 1: UPLOAD ═══ */}
-      {step === "upload" && (
+      {/* ═══ CSV TAB ═══ */}
+      {step === "upload" && tab === "csv" && (
+        <div className="space-y-4">
+          <div className="glass-card p-5 space-y-4">
+            <div className="text-center mb-2">
+              <p className="text-sm font-semibold">Upload Sales CSV</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Your CSV should have columns: <span className="font-mono text-pileup-400">sku_name, qty_sold, sale_date</span>
+              </p>
+            </div>
+
+            <div
+              {...csvDropzone.getRootProps()}
+              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
+                csvDropzone.isDragActive
+                  ? "border-pileup-500 bg-pileup-500/10"
+                  : "border-border hover:border-pileup-500/50"
+              }`}
+            >
+              <input {...csvDropzone.getInputProps()} />
+              <Upload size={28} className="mx-auto mb-2 text-muted-foreground" />
+              {csvFile ? (
+                <p className="text-sm text-pileup-400 font-medium">{csvFile.name}</p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Drop your CSV file or tap to browse
+                </p>
+              )}
+            </div>
+
+            {csvUploadResult && (
+              <div className="glass-card p-4 text-center space-y-2 animate-slide-in">
+                <CheckCircle2 size={28} className="text-pileup-400 mx-auto" />
+                <p className="text-pileup-400 font-semibold">
+                  ✓ {csvUploadResult.inserted} rows imported
+                </p>
+                {csvUploadResult.errors?.length > 0 && (
+                  <p className="text-amber-400 text-sm">
+                    {csvUploadResult.errors.length} rows skipped
+                  </p>
+                )}
+              </div>
+            )}
+
+            {csvFile && !csvUploadResult && (
+              <button
+                onClick={handleCSVUpload}
+                disabled={csvUploading}
+                className="w-full py-3 rounded-xl bg-pileup-600 hover:bg-pileup-700 text-white font-semibold disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
+              >
+                {csvUploading ? (
+                  <><Loader2 size={16} className="animate-spin" /> Uploading…</>
+                ) : (
+                  <><Upload size={16} /> Upload CSV</>
+                )}
+              </button>
+            )}
+
+            {csvUploadResult && (
+              <button
+                onClick={handleReset}
+                className="w-full py-2.5 rounded-xl bg-secondary hover:bg-secondary/80 text-sm font-semibold transition-colors"
+              >
+                Upload Another File
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ═══ IMAGE TAB — STEP 1: UPLOAD ═══ */}
+      {step === "upload" && tab === "image" && (
         <div className="space-y-4">
           <div
-            {...getRootProps()}
+            {...imageDropzone.getRootProps()}
             className={`glass-card border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
-              isDragActive
+              imageDropzone.isDragActive
                 ? "border-pileup-500 bg-pileup-500/10"
                 : imagePreview
                 ? "border-pileup-500/40"
                 : "border-border hover:border-pileup-500/50"
             }`}
           >
-            <input {...getInputProps()} />
+            <input {...imageDropzone.getInputProps()} />
             {imagePreview ? (
               <div className="space-y-3">
                 <img
@@ -210,7 +348,7 @@ export default function OCRUpload() {
                 </div>
                 <p className="font-medium">Drop ledger photo or tap to browse</p>
                 <p className="text-xs text-muted-foreground">
-                  Supports JPG, PNG, WebP — any size
+                  Supports JPG, PNG, WebP — handwritten or typed
                 </p>
               </div>
             )}
@@ -234,7 +372,7 @@ export default function OCRUpload() {
             <Loader2 size={48} className="text-pileup-400 animate-spin mx-auto" />
           </div>
           <div>
-            <p className="font-semibold">Processing your ledger...</p>
+            <p className="font-semibold">Processing your data...</p>
             <p className="text-sm text-muted-foreground mt-1">
               Extracting text → Structuring with AI → Almost done
             </p>
@@ -433,7 +571,7 @@ export default function OCRUpload() {
             onClick={handleReset}
             className="w-full py-3 rounded-xl bg-secondary hover:bg-secondary/80 text-sm font-semibold transition-colors"
           >
-            Scan Another Ledger
+            Upload More Data
           </button>
         </div>
       )}

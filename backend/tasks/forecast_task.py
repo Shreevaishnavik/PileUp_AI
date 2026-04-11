@@ -160,6 +160,29 @@ def run_shop_forecast(self, shop_id: str):
             except Exception:
                 pass  # Non-critical: don't fail forecast if notification fails
 
+        # Reset ALL sent/confirmed POs to draft after new forecast
+        # When new data is fed and a new prediction is made, old POs
+        # should revert to draft so the shop owner can review again
+        try:
+            with SessionLocal() as db:
+                from sqlalchemy import update as sa_update
+                from models import PurchaseOrder
+                db.execute(
+                    sa_update(PurchaseOrder)
+                    .where(
+                        PurchaseOrder.shop_id == uuid.UUID(shop_id),
+                        PurchaseOrder.status.in_(["sent", "confirmed"]),
+                    )
+                    .values(
+                        status="draft",
+                        sent_at=None,
+                        confirmed_at=None,
+                    )
+                )
+                db.commit()
+        except Exception:
+            pass
+
         # Trigger PO generation
         from tasks.po_task import generate_purchase_order
         generate_purchase_order.delay(shop_id)

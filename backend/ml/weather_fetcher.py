@@ -1,10 +1,11 @@
 """
-OpenWeatherMap 7-day forecast fetcher with Redis caching.
+OpenWeatherMap 5-day forecast fetcher with Redis caching.
+Uses the FREE 2.5 forecast API (no subscription required).
 """
 from __future__ import annotations
 import os
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 import httpx
 import redis
 
@@ -19,7 +20,7 @@ def _get_redis():
 
 def get_weather(city: str) -> list[dict]:
     """
-    Fetch 7-day weather forecast for city.
+    Fetch 5-day weather forecast for city using the FREE 2.5 API.
     Returns list of {date, temp_max, rain_mm} dicts.
     Caches in Redis for 6 hours.
     """
@@ -30,48 +31,57 @@ def get_weather(city: str) -> list[dict]:
         r = _get_redis()
         cached = r.get(cache_key)
         if cached:
+            print(f"☁️ Weather for {city}: loaded from cache")
             return json.loads(cached)
     except Exception:
         pass  # Redis unavailable — proceed to API
 
     if not OPENWEATHERMAP_KEY:
+        print(f"☁️ Weather for {city}: no API key, using mock data")
         return _mock_weather(city)
 
     try:
         with httpx.Client(timeout=10.0) as client:
-            # First get geocoding
-            geo_resp = client.get(
-                "http://api.openweathermap.org/geo/1.0/direct",
-                params={"q": city, "limit": 1, "appid": OPENWEATHERMAP_KEY},
-            )
-            geo_data = geo_resp.json()
-            if not geo_data:
-                return _mock_weather(city)
-
-            lat = geo_data[0]["lat"]
-            lon = geo_data[0]["lon"]
-
-            # 7-day daily forecast
-            wx_resp = client.get(
-                "https://api.openweathermap.org/data/3.0/onecall",
+            # Use the FREE 5-day/3-hour forecast API
+            resp = client.get(
+                "https://api.openweathermap.org/data/2.5/forecast",
                 params={
-                    "lat": lat, "lon": lon,
-                    "exclude": "current,minutely,hourly,alerts",
+                    "q": city,
                     "units": "metric",
                     "appid": OPENWEATHERMAP_KEY,
                 },
             )
-            wx_data = wx_resp.json()
+
+            if resp.status_code != 200:
+                print(f"☁️ Weather API error {resp.status_code}: {resp.text[:200]}")
+                return _mock_weather(city)
+
+            wx_data = resp.json()
+
+        # Group 3-hourly data into daily summaries
+        daily = {}
+        for entry in wx_data.get("list", []):
+            dt = datetime.utcfromtimestamp(entry["dt"])
+            day_key = dt.date().isoformat()
+            if day_key not in daily:
+                daily[day_key] = {"temps": [], "rain": 0.0}
+            daily[day_key]["temps"].append(entry["main"]["temp_max"])
+            # Rain is in mm for 3-hour period
+            daily[day_key]["rain"] += entry.get("rain", {}).get("3h", 0.0)
 
         result = []
-        for day in wx_data.get("daily", [])[:7]:
-            from datetime import datetime
-            day_date = datetime.utcfromtimestamp(day["dt"]).date().isoformat()
+        for day_date in sorted(daily.keys())[:7]:
+            d = daily[day_date]
             result.append({
                 "date": day_date,
-                "temp_max": round(day["temp"]["max"], 1),
-                "rain_mm": round(day.get("rain", 0.0), 2),
+                "temp_max": round(max(d["temps"]), 1),
+                "rain_mm": round(d["rain"], 2),
             })
+
+        print(f"✅ Weather for {city}: fetched {len(result)} days from OpenWeatherMap")
+        for day in result:
+            rain_icon = "🌧️" if day["rain_mm"] > 5 else "🌦️" if day["rain_mm"] > 0 else "☀️"
+            print(f"   {rain_icon} {day['date']}  {day['temp_max']}°C  rain={day['rain_mm']}mm")
 
         try:
             r = _get_redis()
@@ -81,15 +91,16 @@ def get_weather(city: str) -> list[dict]:
 
         return result
 
-    except Exception:
+    except Exception as e:
+        print(f"☁️ Weather fetch failed for {city}: {e}")
         return _mock_weather(city)
 
 
 def _mock_weather(city: str) -> list[dict]:
     """Fallback mock weather when API unavailable."""
-    from datetime import timedelta
     today = date.today()
     return [
         {"date": (today + timedelta(days=i)).isoformat(), "temp_max": 32.0, "rain_mm": 0.0}
         for i in range(7)
     ]
+

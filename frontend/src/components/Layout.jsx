@@ -2,28 +2,31 @@ import { useEffect } from "react";
 import { Outlet, NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, TrendingUp, ShoppingCart,
-  Truck, Camera, Bell, Settings
+  Truck, Upload, Settings, LogOut
 } from "lucide-react";
 import useStore from "../store/useStore";
 
 const NAV = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Home" },
   { to: "/forecast", icon: TrendingUp, label: "Forecast" },
-  { to: "/scan", icon: Camera, label: "Scan" },
+  { to: "/scan", icon: Upload, label: "Upload" },
   { to: "/purchase-orders", icon: ShoppingCart, label: "Orders" },
   { to: "/suppliers", icon: Truck, label: "Suppliers" },
 ];
 
 export default function Layout() {
-  const { alerts, loadDashboard, loadShop } = useStore();
+  const { loadDashboard, loadShop, setShop } = useStore();
   const navigate = useNavigate();
 
+  const handleLogout = () => {
+    setShop(null);
+    localStorage.removeItem("pileup_username");
+    navigate("/login");
+  };
+
   useEffect(() => {
-    // Always sync shop from backend first so IDs are never stale
     loadShop().then(() => loadDashboard());
   }, []);
-
-  const unreadAlerts = alerts.filter((a) => !a.resolved).length;
 
   return (
     <div className="min-h-screen bg-background flex flex-col max-w-md mx-auto">
@@ -42,15 +45,11 @@ export default function Layout() {
             <Settings size={18} />
           </button>
           <button
-            onClick={() => navigate("/dashboard")}
-            className="relative p-2 rounded-xl bg-secondary hover:bg-secondary/80 transition-colors"
+            onClick={handleLogout}
+            className="p-2 rounded-xl bg-secondary hover:bg-red-500/20 hover:text-red-400 transition-colors"
+            title="Logout"
           >
-            <Bell size={18} />
-            {unreadAlerts > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-xs flex items-center justify-center font-bold">
-                {unreadAlerts > 9 ? "9+" : unreadAlerts}
-              </span>
-            )}
+            <LogOut size={18} />
           </button>
         </div>
       </header>
