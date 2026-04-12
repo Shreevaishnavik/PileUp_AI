@@ -9,9 +9,18 @@ from datetime import date, datetime, timedelta
 import httpx
 import redis
 
-OPENWEATHERMAP_KEY = os.getenv("OPENWEATHERMAP_KEY", "")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 CACHE_TTL = 6 * 3600  # 6 hours
+
+
+def _get_api_key() -> str:
+    """Read key fresh each call so .env updates are picked up without restart."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(override=True)
+    except ImportError:
+        pass
+    return os.getenv("OPENWEATHERMAP_KEY", "")
 
 
 def _get_redis():
@@ -36,7 +45,8 @@ def get_weather(city: str) -> list[dict]:
     except Exception:
         pass  # Redis unavailable — proceed to API
 
-    if not OPENWEATHERMAP_KEY:
+    api_key = _get_api_key()
+    if not api_key:
         print(f"☁️ Weather for {city}: no API key, using mock data")
         return _mock_weather(city)
 
@@ -48,7 +58,7 @@ def get_weather(city: str) -> list[dict]:
                 params={
                     "q": city,
                     "units": "metric",
-                    "appid": OPENWEATHERMAP_KEY,
+                    "appid": api_key,
                 },
             )
 

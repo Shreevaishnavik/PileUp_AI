@@ -136,14 +136,14 @@ export default function Onboarding() {
   // ── Loading state ──────────────────────────────────────────────────────
   if (shopLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <Loader2 size={36} className="animate-spin text-pileup-400" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background px-4 py-8 max-w-sm mx-auto">
+    <div className="min-h-screen px-4 py-8 max-w-sm mx-auto">
       {/* Header */}
       <div className="text-center mb-8 animate-slide-in">
         <div className="w-14 h-14 rounded-2xl bg-pileup-600 flex items-center justify-center mx-auto mb-3 glow-green text-2xl">

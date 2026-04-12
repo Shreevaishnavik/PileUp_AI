@@ -48,6 +48,7 @@ services:
     volumes:
       - ./backend:/app
       - ./data:/app/data
+      - ./.env:/app/.env
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
   celery_worker:
@@ -67,6 +68,7 @@ services:
     volumes:
       - ./backend:/app
       - ./data:/app/data
+      - ./.env:/app/.env
     command: sh -c "pip install psycopg2-binary -q && celery -A tasks worker --loglevel=info --pool=solo"
 
 

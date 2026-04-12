@@ -14,21 +14,113 @@ async def extract_ledger(image_bytes: bytes) -> str:
     """
     Extract text from a ledger image.
     Primary: Google Cloud Vision DOCUMENT_TEXT_DETECTION.
-    Fallback: returns empty string (regex parser handles structuring).
+    Fallback: Tesseract OCR with image preprocessing.
     """
-    if GOOGLE_VISION_KEY:
+    from dotenv import load_dotenv
+    load_dotenv(override=True)
+    google_key = os.getenv("GOOGLE_VISION_KEY", "")
+
+    if google_key:
         try:
-            raw_text = await _extract_google_vision(image_bytes)
+            print("[OCR] Trying Google Vision API...")
+            raw_text = await _extract_google_vision(image_bytes, google_key)
             if raw_text.strip():
+                print(f"[OCR] Google Vision extracted {len(raw_text)} chars")
                 return raw_text
+            print("[OCR] Google Vision returned empty text")
         except Exception as e:
+            print(f"[OCR] Google Vision failed: {e}")
             sentry_sdk.capture_exception(e)
 
-    # No Vision key — return empty (Claude/regex structuring will handle it)
+    # Next try EasyOCR since it handles unstructured ledgers extremely well
+    try:
+        print("[OCR] Trying EasyOCR via ThreadPool...")
+        raw_text = await _extract_easyocr(image_bytes)
+        if raw_text.strip():
+            print(f"[OCR] EasyOCR extracted {len(raw_text)} chars")
+            return raw_text
+        print("[OCR] EasyOCR returned empty text")
+    except Exception as e:
+        print(f"[OCR] EasyOCR failed: {e}")
+        sentry_sdk.capture_exception(e)
+
+    # Finally, fallback to strict Tesseract OCR
+    try:
+        print("[OCR] Trying Tesseract OCR...")
+        raw_text = await _extract_tesseract(image_bytes)
+        if raw_text.strip():
+            print(f"[OCR] Tesseract extracted {len(raw_text)} chars: {raw_text[:200]!r}")
+            return raw_text
+        print("[OCR] Tesseract returned empty text")
+    except Exception as e:
+        print(f"[OCR] Tesseract failed: {e}")
+        import traceback
+        traceback.print_exc()
+        sentry_sdk.capture_exception(e)
+
     return ""
 
+async def _extract_tesseract(image_bytes: bytes) -> str:
+    """Use pytesseract (Tesseract OCR) for local text extraction with preprocessing."""
+    import asyncio
 
-async def _extract_google_vision(image_bytes: bytes) -> str:
+    def do_ocr():
+        import pytesseract
+        from PIL import Image, ImageFilter, ImageEnhance
+        import io
+
+        img = Image.open(io.BytesIO(image_bytes))
+
+        # Convert to grayscale for better OCR accuracy
+        img = img.convert("L")
+
+        # Increase contrast
+        enhancer = ImageEnhance.Contrast(img)
+        img = enhancer.enhance(2.0)
+
+        # Sharpen
+        img = img.filter(ImageFilter.SHARPEN)
+
+        # Use PSM 6 (assume single uniform block of text) for ledger-style images
+        custom_config = r'--oem 3 --psm 6'
+        text = pytesseract.image_to_string(img, config=custom_config)
+
+        # Also try PSM 3 (fully automatic) if PSM 6 returns little
+        if len(text.strip()) < 10:
+            text2 = pytesseract.image_to_string(img, config=r'--oem 3 --psm 3')
+            if len(text2.strip()) > len(text.strip()):
+                text = text2
+
+        return text
+
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, do_ocr)
+
+
+async def _extract_easyocr(image_bytes: bytes) -> str:
+    """Use EasyOCR for text extraction, which handles chaotic Indian ledgers well."""
+    import asyncio
+
+    def do_ocr():
+        import easyocr
+        import numpy as np
+        from PIL import Image
+        import io
+
+        # Load into memory targeting CPU safely to avoid CUDA delays
+        reader = easyocr.Reader(['en'], gpu=False, verbose=False)
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        img_np = np.array(img)
+        
+        # Pull text blocks 
+        # (detail=0 returns [str, str, str])
+        result = reader.readtext(img_np, detail=0)
+        return "\n".join(result)
+
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, do_ocr)
+
+async def _extract_google_vision(image_bytes: bytes, api_key: str) -> str:
     """Use Google Vision API for DOCUMENT_TEXT_DETECTION."""
     import httpx
     import base64
@@ -43,7 +135,7 @@ async def _extract_google_vision(image_bytes: bytes) -> str:
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         resp = await client.post(
-            f"https://vision.googleapis.com/v1/images:annotate?key={GOOGLE_VISION_KEY}",
+            f"https://vision.googleapis.com/v1/images:annotate?key={api_key}",
             json=payload,
         )
         data = resp.json()
@@ -55,78 +147,18 @@ async def _extract_google_vision(image_bytes: bytes) -> str:
 
 async def structure_with_claude(raw_text: str, shop_id: str) -> list[dict]:
     """
-    Parse raw OCR text into [{sku_name, qty_sold, sale_date}] via Claude.
-    Falls back to regex-based parsing if Claude is unavailable.
+    Parse raw OCR text into [{sku_name, qty_sold, sale_date}] records.
+    Uses regex-based parsing (Anthropic API not configured).
     Returns list of OCR record dicts for human review.
     """
-    import json
-    import anthropic
-    from datetime import date
+    if not raw_text.strip():
+        print("[OCR] No text to parse — returning empty")
+        return []
 
-    ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-    today = date.today().isoformat()
+    print(f"[OCR] Parsing {len(raw_text)} chars with regex parser")
+    return _parse_with_regex(raw_text)
 
-    # If no valid API key, use regex fallback directly
-    if not ANTHROPIC_API_KEY or "xxx" in ANTHROPIC_API_KEY or not raw_text.strip():
-        print("Claude API key not set — using regex fallback parser")
-        return _parse_with_regex(raw_text)
 
-    prompt = f"""You are an expert at reading messy OCR text extracted from handwritten Indian kirana/grocery store sales ledgers.
-
-The text below was extracted via OCR and may contain:
-- Garbled characters, mixed scripts (Tamil, Hindi, English)
-- Missing or partial item names
-- Numbers that may be misread (e.g., "0" read as "O", "1" as "l")
-- Dates in DD-MM-YYYY or DD/MM/YYYY format
-- Lines without clear structure
-
-Your task: Extract every sales record you can identify. For each record, provide:
-- sku_name: The item/product name. Fix obvious OCR errors (e.g., "rlce" → "rice", "Parle G" → "Parle-G"). Use common Indian grocery item names.
-- qty_sold: The quantity as a number. If unclear, make your best guess.
-- sale_date: In YYYY-MM-DD format. If no date is visible, use {today}.
-
-Return ONLY a valid JSON array. No explanations, no markdown, just the array.
-If you cannot extract any records at all, return an empty array: []
-
-OCR Text:
-{raw_text[:4000]}"""
-
-    try:
-        client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
-        message = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        raw = message.content[0].text.strip()
-        # Strip markdown code fences if present
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-        # Find the JSON array in the response
-        start = raw.find("[")
-        end = raw.rfind("]")
-        if start != -1 and end != -1:
-            raw = raw[start:end + 1]
-        records = json.loads(raw)
-        # Validate and clean records
-        cleaned = []
-        for r in records:
-            if isinstance(r, dict) and "sku_name" in r:
-                cleaned.append({
-                    "sku_name": str(r.get("sku_name", "")).strip(),
-                    "qty_sold": float(r.get("qty_sold", 0)),
-                    "sale_date": str(r.get("sale_date", today)),
-                })
-        if cleaned:
-            return cleaned
-        # If Claude returned empty, try regex as last resort
-        return _parse_with_regex(raw_text)
-    except Exception as e:
-        sentry_sdk.capture_exception(e)
-        print(f"Claude structuring error: {e} — falling back to regex parser")
-        return _parse_with_regex(raw_text)
 
 
 def _parse_with_regex(raw_text: str) -> list[dict]:

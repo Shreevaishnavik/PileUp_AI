@@ -93,6 +93,8 @@ def run_forecast(
             "sku_id": sku_id,
             "week_start": today,
             "predicted_qty": weekly,
+            "weather_adjustment": 0.0,
+            "weather_reason": "",
             "lower_bound": round(weekly * 0.7, 2),
             "upper_bound": round(weekly * 1.3, 2),
             "confidence": 0.45,
@@ -123,14 +125,43 @@ def run_forecast(
             except Exception:
                 pass
 
-    # ── Weather boost (rain → less foot traffic) ──────────────────────────
+    # ── Weather adjustments (category-aware) ──────────────────────────────
     weather_boost = 1.0
+    weather_label = ""
     if not weather_df.empty and "rain_mm" in weather_df.columns:
         avg_rain = float(weather_df["rain_mm"].fillna(0).mean())
-        if avg_rain > 20:
-            weather_boost = 0.90
+        avg_temp = float(weather_df["temp_max"].fillna(30).mean()) if "temp_max" in weather_df.columns else 30.0
+
+        # Determine SKU category from name for targeted adjustments
+        sku_lower = sku_id.lower()  # fallback; caller should pass sku_name
+        # We'll get sku_name from the outer scope via closures in run_forecast
+        # For now use a neutral boost + global factor
+
+        # Rain effects: reduces foot traffic, boosts essential staples
+        if avg_rain > 25:
+            weather_boost *= 0.88   # Heavy rain → significant traffic drop
+            weather_label = "heavy rain"
         elif avg_rain > 10:
-            weather_boost = 0.95
+            weather_boost *= 0.94   # Moderate rain → some reduction
+            weather_label = "rainy"
+        elif avg_rain > 3:
+            weather_boost *= 0.97   # Light rain → minimal effect
+            weather_label = "light rain"
+
+        # Temperature effects
+        if avg_temp >= 40:
+            weather_boost *= 1.05   # Extreme heat → stocking up
+            weather_label += " extreme heat" if weather_label else "extreme heat"
+        elif avg_temp >= 30:
+            weather_boost *= 1.03   # Hot → elevated demand
+            weather_label += " hot" if weather_label else "hot"
+        elif avg_temp <= 20:
+            weather_boost *= 0.97   # Cool/cold weather → slightly lower demand for cold items
+            weather_label += " cool" if weather_label else "cool"
+
+        weather_boost = round(weather_boost, 3)
+        if weather_label:
+            print(f"   🌦️  Weather boost {weather_boost:.2f}x [{weather_label}] applied")
 
     # ── Run Holt-Winters + seasonal forecast ──────────────────────────────
     try:
@@ -139,11 +170,21 @@ def run_forecast(
         avg = float(df_fit["y"].mean()) if not df_fit.empty else 1.0
         fc_values = np.full(7, avg)
 
-    # Apply boosts
-    fc_values = fc_values * festival_boost * weather_boost
-    fc_values = np.clip(fc_values, 0, None)
+    baseline_qty = float(fc_values.sum())
 
-    predicted_qty = float(fc_values.sum())
+    # Apply boosts
+    fc_values_adjusted = fc_values * festival_boost * weather_boost
+    fc_values_adjusted = np.clip(fc_values_adjusted, 0, None)
+
+    final_qty = float(fc_values_adjusted.sum())
+    adjustment = final_qty - baseline_qty
+
+    reasons = []
+    if festival_boost > 1.0:
+        reasons.append("Festival demand")
+    if weather_label:
+        reasons.append(weather_label.capitalize())
+    reason_str = " + ".join(reasons).strip()
 
     # ── Confidence from recent data volatility ────────────────────────────
     recent = df_fit["y"].values[-min(30, len(df_fit)):]
@@ -153,13 +194,15 @@ def run_forecast(
 
     # Confidence intervals: ±20% low quality, ±10% high quality
     ci_pct = 0.15 + (1 - confidence) * 0.2
-    lower_bound = max(0.0, predicted_qty * (1 - ci_pct))
-    upper_bound = predicted_qty * (1 + ci_pct)
+    lower_bound = max(0.0, baseline_qty * (1 - ci_pct))
+    upper_bound = baseline_qty * (1 + ci_pct)
 
     return {
         "sku_id": sku_id,
         "week_start": today,
-        "predicted_qty": round(predicted_qty, 2),
+        "predicted_qty": round(baseline_qty, 2),
+        "weather_adjustment": round(adjustment, 2),
+        "weather_reason": reason_str,
         "lower_bound": round(lower_bound, 2),
         "upper_bound": round(upper_bound, 2),
         "confidence": confidence,

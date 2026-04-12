@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { RefreshCw, ShoppingCart, ChevronUp, ChevronDown, CheckCircle, AlertCircle } from "lucide-react";
+import { RefreshCw, ShoppingCart, ChevronUp, ChevronDown, CheckCircle, AlertCircle, CloudRain, Sun, Cloud } from "lucide-react";
 import useStore from "../store/useStore";
+import apiClient from "../lib/apiClient";
 
 export default function Forecast() {
   const { forecasts, loading, loadForecasts, generatePO, triggerForecast, updateStock } = useStore();
@@ -11,9 +12,16 @@ export default function Forecast() {
   const [stockOverrides, setStockOverrides] = useState({});
   const [generating, setGenerating] = useState(false);
   const [triggering, setTriggering] = useState(false);
-  const [poStatus, setPoStatus] = useState(null); // { type: 'success'|'error', message: string }
+  const [poStatus, setPoStatus] = useState(null);
+  const [weather, setWeather] = useState(null); // { city, forecast: [{date, temp_max, rain_mm}] }
 
   useEffect(() => { loadForecasts(); }, []);
+
+  useEffect(() => {
+    apiClient.get("/weather")
+      .then(res => setWeather(res.data))
+      .catch(() => {});
+  }, []);
 
   const sorted = [...forecasts].sort((a, b) =>
     sortAsc ? (a.order_qty || 0) - (b.order_qty || 0) : (b.order_qty || 0) - (a.order_qty || 0)
@@ -64,6 +72,43 @@ export default function Forecast() {
           {triggering ? "Running…" : "Refresh"}
         </button>
       </div>
+
+      {/* ── Weather Strip ─────────────────────────────────────────── */}
+      {weather && weather.forecast?.length > 0 && (
+        <div className="glass-card p-3">
+          <div className="flex items-center gap-2 mb-2">
+            <Cloud size={14} className="text-pileup-400" />
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              {weather.city} — 5-Day Weather
+            </span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {weather.forecast.map((day) => {
+              const rainMm = day.rain_mm ?? 0;
+              const isRainy = rainMm > 5;
+              const date = new Date(day.date);
+              const label = date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" });
+              return (
+                <div
+                  key={day.date}
+                  className={`flex-shrink-0 flex flex-col items-center gap-1 px-3 py-2 rounded-xl text-xs ${
+                    isRainy ? "bg-blue-500/10 border border-blue-500/20" : "bg-amber-500/10 border border-amber-500/20"
+                  }`}
+                >
+                  <span className="text-muted-foreground font-medium">{label}</span>
+                  {isRainy
+                    ? <CloudRain size={16} className="text-blue-400" />
+                    : <Sun size={16} className="text-amber-400" />}
+                  <span className="font-bold">{day.temp_max}°C</span>
+                  {isRainy && (
+                    <span className="text-blue-400">{rainMm}mm</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {loading.forecasts ? (
         <div className="flex items-center justify-center h-48">

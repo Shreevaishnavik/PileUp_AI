@@ -99,23 +99,19 @@ def run_shop_forecast(self, shop_id: str):
                 fc["current_stock"] = sku.current_stock
                 fc_payloads.append(fc)
 
-            # Claude batch adjustment
-            from ml.claude_reasoner import adjust_with_claude
-
+            # Build weather summary for logging (Claude removed — no API key)
             weather_summary = ", ".join(
                 f"{w['date']}: {w['temp_max']}°C rain={w['rain_mm']}mm"
                 for w in weather_list[:3]
             ) if weather_list else "No data"
+            print(f"🌦️  Weather context: {weather_summary}")
 
-            import asyncio
-            fc_payloads = asyncio.run(adjust_with_claude(
-                shop_id=shop_id,
-                city=shop.city or "Unknown",
-                language=shop.language or "en",
-                forecasts=fc_payloads,
-                festival_context=festivals,
-                weather_summary=weather_summary,
-            ))
+            # Map weather/festival adjustments into the claude_adjustment DB fields
+            # so the frontend renders the UI deltas natively.
+            for fc in fc_payloads:
+                fc["claude_adjustment"] = fc.pop("weather_adjustment", 0.0)
+                fc["claude_reason"] = fc.pop("weather_reason", "")
+
 
             # Write to DB — delete any existing forecasts for this week first
             # to prevent duplicate rows when forecast is re-triggered
@@ -211,6 +207,8 @@ def process_whatsapp_image(self, media_id: str, phone: str):
     """Download WhatsApp image by media_id and trigger OCR pipeline."""
     import os, httpx
     try:
+        from dotenv import load_dotenv
+        load_dotenv(override=True)
         token = os.getenv("META_WHATSAPP_TOKEN", "")
         phone_id = os.getenv("META_PHONE_NUMBER_ID", "")
         url = f"https://graph.facebook.com/v19.0/{media_id}"

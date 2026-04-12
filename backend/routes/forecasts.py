@@ -25,6 +25,31 @@ async def get_redis():
         await r.aclose()
 
 
+# ── Weather endpoint MUST come before /{shop_id}/... routes ──────────────────
+# FastAPI matches routes top-to-bottom; placing /weather after /{shop_id}/latest
+# would cause "weather" to be parsed as a shop_id UUID (and fail with 422).
+@router.get("/weather")
+async def get_shop_weather(current_shop: Shop = Depends(get_current_shop)):
+    """
+    Return 5-day weather forecast for the shop's city.
+    Displayed as a weather strip on the Forecast page.
+    """
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
+    city = current_shop.city or "Chennai"
+
+    def _fetch():
+        from ml.weather_fetcher import get_weather
+        return get_weather(city)
+
+    loop = asyncio.get_running_loop()
+    with ThreadPoolExecutor() as pool:
+        weather = await loop.run_in_executor(pool, _fetch)
+
+    return {"city": city, "forecast": weather}
+
+
 @router.get("/forecasts/{shop_id}/latest", response_model=List[ForecastOut])
 async def get_latest_forecasts(
     shop_id: uuid.UUID,

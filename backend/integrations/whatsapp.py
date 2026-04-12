@@ -8,23 +8,24 @@ import httpx
 import sentry_sdk
 from typing import Any
 
-META_WHATSAPP_TOKEN = os.getenv("META_WHATSAPP_TOKEN", "")
-META_PHONE_NUMBER_ID = os.getenv("META_PHONE_NUMBER_ID", "")
-WA_API_BASE = f"https://graph.facebook.com/v19.0/{META_PHONE_NUMBER_ID}/messages"
 
-
-def _get_headers() -> dict:
-    """Read token fresh each call so updating .env + restarting takes effect."""
+def _get_wa_config() -> tuple[str, str]:
+    """Read token + phone ID fresh each call from .env so updates take effect."""
+    from dotenv import load_dotenv
+    load_dotenv(override=True)
     token = os.getenv("META_WHATSAPP_TOKEN", "")
-    return {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-    }
+    phone_id = os.getenv("META_PHONE_NUMBER_ID", "")
+    return token, phone_id
 
 
 async def _send_wa_message(payload: dict) -> bool:
     """Send a WhatsApp Cloud API message. Returns True on success."""
-    token = os.getenv("META_WHATSAPP_TOKEN", "")
+    token, phone_id = _get_wa_config()
+
+    # Meta API expects phone numbers without leading '+'
+    if "to" in payload and isinstance(payload["to"], str):
+        payload["to"] = payload["to"].lstrip("+")
+
     if not token:
         print(f"\n{'='*50}\n🟢 [DEV MODE] MOCKED WHATSAPP SENT")
         print(f"📲 To Supplier WhatsApp: {payload.get('to')}")
@@ -37,9 +38,15 @@ async def _send_wa_message(payload: dict) -> bool:
         print(f"{'='*50}\n", flush=True)
         return True
 
+    api_url = f"https://graph.facebook.com/v19.0/{phone_id}/messages"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(WA_API_BASE, json=payload, headers=_get_headers())
+            resp = await client.post(api_url, json=payload, headers=headers)
             if resp.status_code != 200:
                 print(f"WhatsApp API Error: {resp.text}")
             return resp.status_code == 200

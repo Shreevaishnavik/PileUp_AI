@@ -9,8 +9,7 @@ from datetime import date
 from typing import Optional
 import anthropic
 
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-MODEL = "claude-sonnet-4-20250514"
+MODEL = "claude-3-5-sonnet-20240620"
 
 
 async def adjust_with_claude(
@@ -63,7 +62,7 @@ Rules:
 - Do not adjust without reason. If no strong signal, set adjustment_delta=0.
 - Return ONLY valid JSON, no prose, no markdown fences."""
 
-    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+    client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY", ""))
 
     try:
         message = client.messages.create(

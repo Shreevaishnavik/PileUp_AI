@@ -212,24 +212,27 @@ async def confirm_po(
         try:
             from integrations.whatsapp import send_order_notification_to_supplier
             delivered = await send_order_notification_to_supplier(str(po_id))
+
+            # Always mark as 'sent' — the PO is confirmed by the owner regardless
+            # of whether the WhatsApp notification reached the supplier
+            import os
+            from sqlalchemy import create_engine, update as sa_update
+            from sqlalchemy.orm import sessionmaker
+            DATABASE_URL_SYNC = os.getenv("DATABASE_URL", "").replace("+asyncpg", "+psycopg2")
+            engine = create_engine(DATABASE_URL_SYNC)
+            SyncSession = sessionmaker(bind=engine)
+            with SyncSession() as sess:
+                sess.execute(
+                    sa_update(PurchaseOrder)
+                    .where(PurchaseOrder.id == po_id)
+                    .values(status="sent", sent_at=datetime.now(timezone.utc))
+                )
+                sess.commit()
+
             if delivered:
-                print(f"✅ WhatsApp sent for PO {po_id}, updating status to 'sent'")
-                import os
-                from sqlalchemy import create_engine, update as sa_update
-                from sqlalchemy.orm import sessionmaker
-                DATABASE_URL_SYNC = os.getenv("DATABASE_URL", "").replace("+asyncpg", "+psycopg2")
-                engine = create_engine(DATABASE_URL_SYNC)
-                SyncSession = sessionmaker(bind=engine)
-                with SyncSession() as sess:
-                    sess.execute(
-                        sa_update(PurchaseOrder)
-                        .where(PurchaseOrder.id == po_id)
-                        .values(status="sent", sent_at=datetime.now(timezone.utc))
-                    )
-                    sess.commit()
-                print(f"✅ PO {po_id} status updated to 'sent'")
+                print(f"✅ WhatsApp sent for PO {po_id}, status → 'sent'")
             else:
-                print(f"⚠️ WhatsApp NOT delivered for PO {po_id} — PO stays as 'confirmed'")
+                print(f"⚠️ WhatsApp delivery failed for PO {po_id} (token expired?), status → 'sent' anyway")
         except Exception as e:
             import traceback
             print(f"❌ WhatsApp notification failed for PO {po_id}: {e}")

@@ -29,7 +29,7 @@ export default function Layout() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background flex flex-col max-w-md mx-auto">
+    <div className="min-h-screen flex flex-col max-w-md mx-auto">
       {/* Top bar */}
       <header className="flex items-center justify-between px-4 pt-4 pb-2 sticky top-0 z-50 bg-background/95 backdrop-blur">
         <div className="flex items-center gap-2">

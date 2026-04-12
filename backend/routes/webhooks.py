@@ -10,13 +10,19 @@ from models import PurchaseOrder
 
 router = APIRouter(tags=["webhooks"])
 
-META_WHATSAPP_TOKEN = os.getenv("META_WHATSAPP_TOKEN", "")
+
+def _get_meta_token() -> str:
+    """Read token fresh each call from .env."""
+    from dotenv import load_dotenv
+    load_dotenv(override=True)
+    return os.getenv("META_WHATSAPP_TOKEN", "")
 
 
 def _verify_meta_signature(body: bytes, signature_header: str) -> bool:
     """Verify the X-Hub-Signature-256 header from Meta."""
+    token = _get_meta_token()
     expected = "sha256=" + hmac.new(
-        META_WHATSAPP_TOKEN.encode(), body, hashlib.sha256
+        token.encode(), body, hashlib.sha256
     ).hexdigest()
     return hmac.compare_digest(expected, signature_header or "")
 
@@ -28,7 +34,7 @@ async def whatsapp_verify(
     hub_challenge: str = Query(alias="hub.challenge"),
 ):
     """Meta webhook verification challenge."""
-    if hub_mode == "subscribe" and hub_verify_token == META_WHATSAPP_TOKEN:
+    if hub_mode == "subscribe" and hub_verify_token == _get_meta_token():
         return Response(content=hub_challenge, media_type="text/plain")
     raise HTTPException(status_code=403, detail="Verification failed")
 

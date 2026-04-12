@@ -4,25 +4,26 @@
 
 @layer base {
   :root {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222 47% 9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 142 76% 36%;
+    /* Bright Retail Light Theme */
+    --background: 210 40% 98%; /* Light gray/white */
+    --foreground: 222 47% 11%; /* Very dark slate/charcoal */
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 326 100% 74%; /* Vibrant Pink */
     --primary-foreground: 0 0% 100%;
-    --secondary: 217 32% 17%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 32% 17%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 142 76% 36%;
+    --secondary: 210 40% 96%; /* gray-100 */
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96%; /* gray-100 */
+    --muted-foreground: 215 16% 47%; /* gray-500 */
+    --accent: 326 100% 74%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 210 40% 98%;
-    --border: 217 32% 17%;
-    --input: 217 32% 17%;
-    --ring: 142 76% 36%;
+    --border: 214 32% 91%; /* gray-200 */
+    --input: 214 32% 91%;
+    --ring: 326 100% 74%;
     --radius: 0.75rem;
   }
 }
@@ -30,7 +31,12 @@
 @layer base {
   * { @apply border-border; }
   body {
-    @apply bg-background text-foreground font-sans;
+    /* Soft Light Gradient: Indigo-50 via white to Pink-50 */
+    background: linear-gradient(135deg, #eef2ff 0%, #ffffff 50%, #fdf2f8 100%);
+    background-attachment: fixed;
+    background-size: cover;
+    color: hsl(var(--foreground));
+    @apply font-sans;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -38,25 +44,46 @@
 
 /* Custom scrollbar */
 ::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: hsl(222 47% 6%); }
-::-webkit-scrollbar-thumb { background: hsl(217 32% 25%); border-radius: 2px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
 
-/* Glassmorphism card */
+/* Crisp White Retail Card */
 .glass-card {
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(236, 72, 153, 0.1); 
   border-radius: 16px;
+  box-shadow: 0 10px 40px -10px rgba(236, 72, 153, 0.15); /* Soft pink shadow */
+}
+
+/* Hard CSS injection to convert app's core solid buttons to shopping gradients */
+.bg-pileup-600 {
+  background: linear-gradient(135deg, #a855f7, #ec4899) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+.hover\:bg-pileup-700:hover {
+  background: linear-gradient(135deg, #9333ea, #db2777) !important;
+}
+
+/* Soft 20% background opacity bypass for icons/cards */
+.bg-pileup-600\/20 {
+  background: rgba(236, 72, 153, 0.15) !important;
+  border: 1px solid rgba(236, 72, 153, 0.25) !important;
+}
+
+/* Fix text colors for brand highlights in light mode */
+.text-pileup-400, .text-pileup-300 {
+  color: #db2777 !important; /* Pink-600 for contrast */
 }
 
 /* Glow effects */
-.glow-green { box-shadow: 0 0 24px rgba(22, 163, 74, 0.3); }
-.glow-amber { box-shadow: 0 0 24px rgba(245, 158, 11, 0.3); }
-.glow-red { box-shadow: 0 0 24px rgba(239, 68, 68, 0.3); }
+.glow-green { box-shadow: 0 0 24px rgba(236, 72, 153, 0.3) !important; }
+.glow-amber { box-shadow: 0 0 24px rgba(245, 158, 11, 0.2); }
+.glow-red { box-shadow: 0 0 24px rgba(239, 68, 68, 0.2); }
 
 /* Gradient text */
 .text-gradient {
-  background: linear-gradient(135deg, #22c55e, #06b6d4);
+  background: linear-gradient(135deg, #db2777, #9333ea); /* Darker Pink to Darker Purple */
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
