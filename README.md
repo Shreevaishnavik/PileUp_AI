@@ -20,7 +20,7 @@
 
 ---
 
-## Repo Structure
+## Structure of the Repo
 
 ```
 KiranaAi/
